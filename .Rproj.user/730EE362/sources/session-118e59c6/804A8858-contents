@@ -1,0 +1,393 @@
+---
+title: "About The Data"
+---
+
+About the Data
+
+```{r}
+
+library(dplyr)
+library(ggplot2)
+library(usmap)
+library(knitr)
+library(kableExtra)
+
+covid_full_data <- read.csv(
+  "~/Desktop/PM566labs/all-states-history.csv"
+) |>
+  mutate(
+    date = as.Date(date),
+    covid_case_fatality = if_else(
+      positive > 0,
+      (death / positive) * 100,
+      NA_real_
+    )
+  )
+
+final_totals <- covid_full_data |>
+  filter(
+    state %in% state.abb,
+    date == max(date, na.rm = TRUE)
+  ) |>
+  select(state, death, positive)
+
+all_state_results <- covid_full_data |>
+  filter(
+    state %in% state.abb,
+    date == max(date, na.rm = TRUE)
+  ) |>
+  arrange(covid_case_fatality) |>
+  select(state, positive, death, covid_case_fatality)
+```
+
+**Data Source**
+
+Data was obtained and downloaded from CovidTracking.com (<https://covidtracking.com/>).
+
+It was made of Volunteers who entered data manually on a daily and weekly basis for a year
+
+They wanted to self report it instead of an automated system because they felt "close contact with the data was necessary to understand what they were reporting.
+
+Eventually an automated data fetcher was used to check self reported data that made the process for the volunteers easier, which they each doubled checked roughly 800 data points every day
+
+Culture and Connection was built
+
+**Raw Data**
+
+Every day from January 13, 2020 to March 7, 2021 data was taken and built to track the following parameters:
+
+1.  Death
+2.  Death Confirmed
+3.  Death Increase
+4.  Death Probable
+5.  Hospitalized
+6.  Hospitalized Cumulative
+7.  Hospitalized Currently
+8.  Hospitalized Increase
+9.  In ICU Cumulative
+10. In ICU Increase
+11. In ICU Currently
+12. Negative
+13. Negative Increase
+14. Negative Tests Antibody
+15. Negative Tests People Antibody
+16. Negative Tests Viral
+17. On Ventilator Cumulative
+18. On Ventilator Currently
+19. Positive
+20. Positive Cases Viral
+21. Positive Increase
+22. Positive Score
+23. Positive Tests Antibody
+24. Positive Tests Antigen
+25. Positive Tests People Antibody
+26. Positive Tests People Antigen
+27. Positive Tests Viral
+28. Recovered
+29. Total Tests Encounters Viral
+30. Total Tests Results
+31. Total Tests Results Increase
+32. Total Tests Antibody
+33. Total Tests Antigen
+34. Total Tests People Viral
+35. Total Tests People Viral Increase
+36. Total Tests Viral
+37. Total Tests Viral Increase
+
+All 50 states were included + Washington D.C and 5 US territories - American Samoa, Guam, Northern Mariana Islands, Puerto Rico, and U.S Virgin Islands
+
+Not all parameters were accessible to all - coverage varies throughout time
+
+**Data Preparation**
+
+Imported Data
+
+Parameters Wanting to Look At
+
+1.  Death
+2.  Death Confirmed
+3.  Death Increase
+4.  Hospitalized
+5.  Hospitalized Currently
+6.  Hospitalized Increase
+7.  Negative, Positive
+8.  Positive Cases Viral
+9.  Positive Cases Increase
+10. Recovered
+11. Total Tests Viral
+12. Total Tests Viral Increase
+
+```{r}
+covid_cleaned_data <- covid_full_data |>
+  select(
+    date,
+    state,
+    deathConfirmed,
+    deathIncrease,
+    hospitalized,
+    hospitalizedCurrently,
+    hospitalizedIncrease,
+    negative,
+    positive,
+    positiveCasesViral,
+    positiveIncrease,
+    recovered,
+    totalTestsViral,
+    totalTestsViralIncrease
+  )
+```
+
+**Exploratory Analysis**
+
+I want to visualize see for every state the confirmed Covid-19 Deaths compared to the Number of Positive Cases
+
+```{r}
+library(ggplot2)
+
+monthly_covid <- covid_full_data |>
+  mutate(
+    date = as.Date(date),
+    month = as.Date(format(date, "%Y-%m-01"))
+  ) |>
+  filter(state %in% state.abb) |>
+  group_by(state, month) |>
+  slice_max(date, n = 1, with_ties = FALSE) |>
+  ungroup()
+
+ggplot(
+  monthly_covid,
+  aes(x = positive, y = deathConfirmed, color = state)
+) +
+  geom_point(size = 2.5) +
+  scale_x_continuous(labels = scales::label_comma()) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  labs(
+    title = "Confirmed Deaths vs. Positive Cases by State",
+    subtitle = "Each point represents cumulative totals for one state in one month",
+    x = "Cumulative Positive Cases",
+    y = "Deaths",
+    color = "State"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom") +
+  guides(color = guide_legend(ncol = 10))
+```
+
+On a Mass Scatterplot between all 50 states we see a large linear increase for the total cumulative deaths compared to the cumulative positive cases
+
+We see the Highest Increases in Blue showing that NJ, NM, NV, NY had the highest cumulative deaths
+
+ID, IL, IN with that specific shade of Green showed they had the highest cumulative deaths AND cumulative positive cases
+
+Pinks tend to be at the lowest on the scatterplot and those states were VT, WA, WI, WV, and WY.
+
+Next, I wanted to individually see the data increase among Cumulative Deaths and Cumulative Positive Cases across every state from the time Data was accounted for until the last observation period
+
+```{r}
+
+library(dplyr)
+library(ggplot2)
+
+covid_full_data <-read.csv("~/Desktop/PM566labs/all-states-history.csv") |>
+  mutate(date = as.Date(date))
+
+last_day <- covid_full_data |>
+  filter(
+    state %in% state.abb,
+    date == max(date, na.rm = TRUE)
+  )
+
+highest_deaths <- last_day |>
+  filter(!is.na(death)) |>
+  slice_max(death, n = 50, with_ties = FALSE)
+
+highest_cases <- last_day |>
+  filter(!is.na(positive)) |>
+  slice_max(positive, n = 50, with_ties = FALSE)
+
+selected_states <- covid_full_data |>
+  filter(state %in% state.abb) |>
+  distinct(state) |>
+  arrange(state) |>
+  pull(state)
+
+
+for (selected_state in selected_states) {
+  
+  state_plot <- covid_full_data |>
+    filter(
+      state == selected_state,
+      !is.na(positive),
+      !is.na(death)
+    ) |>
+    ggplot(aes(x = positive, y = death, color = date)) +
+    geom_point(size = 2) +
+    scale_color_date(
+      low = "#9ECAE1",
+      high = "#08306B",
+      date_labels = "%b %Y"
+    ) +
+    scale_x_continuous(labels = scales::label_comma()) +
+    scale_y_continuous(labels = scales::label_comma()) +
+    labs(
+      title = paste("Deaths vs. Positive Cases:", selected_state),
+      subtitle = "Each point represents one day's cumulative totals",
+      x = "Cumulative Positive Cases",
+      y = "Deaths",
+      color = "Date"
+    ) +
+    theme_minimal()
+  
+  print(state_plot)
+}
+```
+
+We can see some states data looks more intertwined then other observations of data such as Arkansas or Wyoming that had partial breaks in data.
+
+Now to really see Cumulative Deaths and Cumulative Positive Cases on a Map
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(usmap)
+
+
+final_totals <- covid_full_data |>
+  mutate(date = as.Date(date)) |>
+  filter(
+    date == max(date, na.rm = TRUE),
+    state %in% state.abb
+  ) |>
+  select(state, death, positive)
+
+
+plot_usmap(
+  data = final_totals,
+  values = "death",
+  regions = "states"
+) +
+  scale_fill_continuous(
+    low = "#FEE5D9",
+    high = "#99000D",
+    name = "Deaths",
+    labels = scales::label_comma(),
+    na.value = "grey80"
+  ) +
+  labs(
+    title = "Cumulative COVID-19 Deaths by State",
+    subtitle = "Confirmed and probable deaths reported through March 7, 2021"
+  ) +
+  theme(legend.position = "right")
+```
+
+With this US Heat Map that for Cumulative Covid-19 Deaths per state that the highest Affected were California, Texas, Florida, New York
+
+Most Likely the states that had the highest populations
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(usmap)
+
+final_totals <- covid_full_data |>
+  mutate(date = as.Date(date)) |>
+  filter(
+    date == max(date, na.rm = TRUE),
+    state %in% state.abb
+  ) |>
+  select(state, death, positive)
+plot_usmap(
+  data = final_totals,
+  values = "positive",
+  regions = "states"
+) +
+  scale_fill_continuous(
+    low = "#DEEBF7",
+    high = "#08519C",
+    name = "Positive Cases",
+    labels = scales::label_comma(),
+    na.value = "grey80"
+  ) +
+  labs(
+    title = "Cumulative COVID-19 Positive Cases by State",
+    subtitle = "Totals reported through March 7, 2021"
+  ) +
+  theme(legend.position = "right")
+```
+
+We also see that the same states who had the highest Positive Cases were the same states that had the Highest Cumulative Death Rates
+
+Wanted to explore what states were affected the most - but ultimately focus on highlighting a lighter question
+
+Question: **Which U.S. states had the highest cumulative reported COVID-19 case counts and the lowest reported case fatality percentages during the data collection period?**
+
+*Creating a Case Fatality Percentage* -\> (Cumulative Reported Deaths / Cumulative Reported Cases) \* 100
+
+```{r}
+library(dplyr)
+covid_full <- read.csv("~/Desktop/PM566labs/all-states-history.csv") |>
+  mutate(
+    date = as.Date(date),
+    covid_case_fatality = if_else(
+      positive > 0,
+      (death / positive) * 100,
+      NA_real_
+    )
+  )
+
+all_state_results <- covid_full |>
+  filter(
+    state %in% state.abb,
+    date == max(date, na.rm = TRUE)
+  ) |>
+  arrange(covid_case_fatality) |>
+  select(state, positive, death, covid_case_fatality)
+
+covid_full <- covid_full |>
+  mutate(
+    date = as.Date(date),
+    covid_case_fatality = if_else(
+      positive > 0,
+      (death / positive) * 100,
+      NA_real_
+    )
+  )
+
+all_state_results <- covid_full |>
+  filter(
+    state %in% state.abb,
+    date == max(date, na.rm = TRUE)
+  ) |>
+  arrange(covid_case_fatality) |>
+  select(
+    state,
+    positive,
+    death,
+    covid_case_fatality
+  )
+
+all_state_results |>
+  kable(
+    digits = 2,
+    format.args = list(big.mark = ","),
+    col.names = c(
+      "State",
+      "Cumulative Positive Cases",
+      "Cumulative Deaths",
+      "Case Fatality (%)"
+    ),
+    caption = "Reported Case Fatality Percentages Across All 50 States"
+  ) |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover"),
+    full_width = FALSE
+  ) |>
+  row_spec(
+    0,
+    bold = TRUE,
+    color = "white",
+    background = "#245580"
+  )
+```
+
+These 50 states are ordered from Lowest to Highest for Case Fatality Percentage

@@ -1,0 +1,333 @@
+---
+title: "Midterm"
+format: html
+editor: visual
+author: makena wilson
+embed-resources: true
+---
+
+Objective: Which 10 cities in the US has had the greatest increase on Zillow Home Value Index within the past 26 years?
+
+```{r}
+Single_Family_Home <- read.csv("~/Desktop/PM566labs/Zillow_Single_Family_Home_Data")
+```
+
+This Zillow data set has been collected starting January 31, 2000 through August 31, 2026. There is 26 years worth of data about The Time Series cost on Single Family Homes. In the date columns the Zillow Home Value Index is reflected which according to Zillow "is a measure of typical home value and market changes across a given region and housing type. This region in the data are cities throughout the US. Each city corresponds to a region and is ranked in ascending city order based on size population.
+
+Data was acquired using the list of suggestions
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(lubridate)
+library(maps)
+library(tidyverse)
+```
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  slice(-1)
+```
+
+I removed the first row of the table due to it stating "United States" however all these cities are from the US so now it reflects all cities.
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  select(-RegionType)
+```
+
+I removed the column region type due to the entire column being listed as "msa" for every city throughout the entire data set. If all the cities are "msa" it can just be noted and removed as a column.
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  pivot_longer(
+    cols = starts_with("X"),
+    names_to = "date",
+    values_to = "home_value"
+  )
+```
+
+There was many columns (one column per month for the past 20 years and in the row reflecting the monthly home value. I though it to be easier if i create a 'date' column and 'home_value' column and it now being in descending order by city and by date
+
+Remember not every month ends with "31" the specific end date is determined by how many dates are within the month
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  mutate(date = str_remove(date, "^X"))
+```
+
+I removed the "X" that was attached to all the dates.
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  drop_na()
+```
+
+I removed every row that had an "NA" value from the data set. It could have an "NA" value due to zillow not tracking the Home Value on that specific month or year in that city yet.
+
+```{r}
+Single_Family_Home <- Single_Family_Home |>
+  select(-StateName)
+```
+
+I removed "State Name" because I found it very redundant from "Region Name." Region Name already has the state in the name so it was just a duplicate. I found it to make the data set cleaner if I were to remove "State Name"
+
+```{r}
+Duplicated_Dates <- Single_Family_Home |>
+  count(RegionName, date) |>
+  filter(n > 1)
+
+Duplicated_Dates
+```
+
+I wanted to see if there were any duplicated Dates corresponding with Region Name. There are no duplicates
+
+With a cleaned data set now, there are 236,820 rows and 5 columns.
+
+These 5 columns are now named "RegionID", "SizeRank", "RegionName", "date", and "home_value"
+
+**Exploratory Analysis**
+
+```{r}
+Single_Family_Home |>
+  summarise(total_cities = n_distinct(RegionName))
+```
+
+There are a total of 894 cities in the data set.
+
+```{r}
+Single_Family_Home|>
+  filter(home_value == min(home_value)) |>
+  select(RegionName, date, home_value)
+```
+
+I wanted to initially see what the lowest home value in the data set was recorded. It was in Flint, Michigan on January 31, 2012 with a home value of 47,251
+
+```{r}
+Single_Family_Home|>
+  filter(home_value == max(home_value)) |>
+  select(RegionName, date, home_value)
+```
+
+I also wanted to initially see the highest home value in the data set that was recorded. It was in San Jose, California on January 31, 2025 with a home value of 1,743,066.
+
+```{r}
+Single_Family_Home_Percent_Increase <- Single_Family_Home |>
+  arrange(date) |>
+  group_by(RegionName) |>
+  summarise(
+    starting_value = first(home_value),
+    ending_value = last(home_value),
+    percent_change = 
+      ((ending_value - starting_value) / starting_value) * 100
+  ) |>
+  top_n(10, percent_change) |>
+  arrange(desc(percent_change))
+
+Single_Family_Home_Percent_Increase
+```
+
+My overall question was to see what 10 cities in the US had the greatest change in the Zillow Single Family Home index within the past 20 years. I did this by finding out the starting value of the home value and end value and calculating the percent change.
+
+A subquestion to look at is if any cities actually had a percent decrease in the home value in 20 years?
+
+```{r}
+Single_Family_Home_Percent_Decrease <- Single_Family_Home |>
+  arrange(date) |>
+  group_by(RegionName) |>
+  summarise(
+    starting_value = first(home_value),
+    ending_value = last(home_value),
+    percent_change =
+      ((ending_value - starting_value) / starting_value) * 100
+  )
+
+decreased_cities <- Single_Family_Home_Percent_Decrease |>
+  filter(percent_change < 0) |>
+  arrange(percent_change)
+
+decreased_cities
+```
+
+Before computing, I did not actually believe that there would be a percent decrease in home value within the past 20 years, but there are 11 cities whose home_value has decreased.
+
+These 11 cities are Greenville, MS; Cleveland, MS; Helena, AR; Indianola, MS; Middlesborough, KY; Morgan City, LA; Clarksdale, MS; Deming, NM; Selinsgrove, PA; and Lake Charles, LA.
+
+Now comparing the highest percent change to lowest percent change visually on a map:
+
+```{r}
+library(tidyverse)
+library(maps)
+
+City_Changes <- bind_rows(
+  Single_Family_Home_Percent_Increase |>
+    mutate(change = "Increased"),
+  
+  Single_Family_Home_Percent_Decrease |>
+    mutate(change = "Decreased")
+) |>
+  mutate(city = sub(",.*", "", RegionName))
+```
+
+This creates a table of each city and the home value starting value of data collection and end value of data collection and a seperate column of whether the value increased or decreased in the 20 years.
+
+```{r}
+library(tidyverse)
+library(maps)
+library(ggplot2)
+
+City_Changes <- Single_Family_Home |>
+  arrange(date) |>
+  group_by(RegionName) |>
+  summarise(
+    starting_value = first(home_value),
+    ending_value = last(home_value),
+    percent_change =
+      ((ending_value - starting_value) / starting_value) * 100
+  ) |>
+  mutate(
+    change = ifelse(
+      percent_change >= 0,
+      "Increased",
+      "Decreased"
+    ),
+    map_name = sub(",", "", RegionName)
+  )
+city_locations <- maps::us.cities |>
+  select(
+    map_name = name,
+    lat,
+    long
+  )
+map_data_cities <- City_Changes |>
+  left_join(
+    city_locations,
+    by = "map_name"
+  )
+map_data_cities |>
+  count(change)
+```
+
+I created map_data_cities so it creates a table with the city, starting value, ending value, if it increased or decreased, as well as latitude and longitude so im able to map it.
+
+```{r}
+
+ggplot() +
+  borders(
+    "state",
+    fill = "lightgray",
+    color = "white"
+  ) +
+  geom_point(
+    data = map_data_cities,
+    aes(
+      x = long,
+      y = lat,
+      color = change
+    ),
+    size = 1
+  ) +
+  scale_color_manual(
+    values = c(
+      "Increased" = "blue",
+      "Decreased" = "red"
+    )
+  ) +
+  labs(
+    title = "Home Value Changes by City",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Home Value Change"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+City_Changes |>
+  count(change)
+```
+
+```{r}
+map_data_cities |>
+  filter(change == "Decreased") |>
+  select(RegionName, percent_change, lat, long)
+```
+
+I wanted to externally show that because we got the data from zillow it shows metropolitan regions not exact cities with latitude and longitude thats why on the US map we only see 1 decrease. There are a total of 11 percent decreases in US citites, however, I just wanted to visually see where these were on a map. However, since the code is is unable to find the exact latitude and longitude of certain cities is why it only reflects 1 decrease point on the map.
+
+**Preliminary Results**
+
+My starting objective is to see which 10 cities had the greatest increase on Zillow Single Family Home index in the past 20 years
+
+```{r}
+view(Single_Family_Home_Percent_Increase)
+Single_Family_Home_Percent_Increase <- Single_Family_Home_Percent_Increase |>
+  left_join(
+    Single_Family_Home |>
+      distinct(RegionID, RegionName),
+    by = "RegionName"
+  )
+```
+
+Something interesting to note is that in the past 26 years the first 4 values reflecting the highest percentage change are 2 from Hawaii and 2 from Colorado.
+
+```{r}
+Top_10_Monthly_Data <- Single_Family_Home |>
+  filter(
+    RegionID %in% c(
+      394736,
+      394731,
+      753881,
+      753921,
+      395004,
+      394476,
+      394928,
+      753925,
+      394693,
+      394759
+    )
+  ) |>
+  mutate(
+    date = as.Date(date, format = "%Y.%m.%d")
+  )
+
+for (id in unique(Top_10_Monthly_Data$RegionID)) {
+  
+  city_data <- Top_10_Monthly_Data |>
+    filter(RegionID == id)
+  
+  plot(
+    city_data$date,
+    city_data$home_value,
+    type = "l",
+    col = "blue",
+    main = unique(city_data$RegionName),
+    xlab = "Year",
+    ylab = "Estimated Home Value ($)"
+  )
+}
+```
+
+I wanted to graph every month to see a graphical change over the past 26 years in the top 10 cities with the highest Home Value Index Percent change.
+
+```{r}
+Single_Family_Home_Percent_Increase |>
+  knitr::kable(
+    digits = 2,
+    col.names = c(
+      "Region Name",
+      "Starting Home Value",
+      "Ending Home Value",
+      "Percent Change",
+      "Region ID"
+    ),
+    caption = "Home Value Changes for the Top 10 Cities"
+  )
+```
+
+Using the Kable Function we can display nicely the table of the top 10 cities over the past 26 years with its initial Home Value its end Home Value and the percent change.
+
+**Conclusion**
+
+Overall when looking at the Top 10 Cities in comparison to their rank of population they are no where near high in population. For example the Size Rank of Kahului, HI is ranked 267. Starting data collection in January 31, 2000 to ending August 31, 2026 there has been the highest percentage change of 448.10% in Kapaa, HI to another top high of 443.76% in Kahului, HI. Most of the Highest percentage change cities are on the east coast - including Florida, with an exception of Hawaii, Colorado and Oregon. With these absurdly high trends upwards we can hypothesis that Home Value Costs will only continue to increase.
