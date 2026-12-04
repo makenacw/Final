@@ -1,9 +1,13 @@
+execute:
+  echo: false
+  warning: false
+  message: false
 project:
   type: website
   output-dir: docs
 
 website:
-  title: "Final"
+  title: "Covid-19 Rates Across the U.S"
   navbar:
     left:
       - href: index.qmd

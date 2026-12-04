@@ -1,1 +1,85 @@
 /* css styles */
+/* Page background and text */
+body {
+  background-color: #F3F6F0;
+  color: #354A3B;
+  font-family: "Segoe UI", Arial, sans-serif;
+  line-height: 1.7;
+}
+
+/* Navigation bar */
+.navbar {
+  background-color: #2F4F3E !important;
+}
+
+.navbar .navbar-brand,
+.navbar .nav-link,
+.navbar .nav-link.active {
+  color: #FFFFFF !important;
+}
+
+.navbar .nav-link:hover {
+  color: #D5E5CE !important;
+}
+
+/* Main content */
+main.content {
+  background-color: #FCFDFB;
+  padding: 2rem;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(47, 79, 62, 0.08);
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+/* Headings */
+h1, h2, h3, h4 {
+  color: #2F4F3E;
+  font-weight: 700;
+}
+
+h2 {
+  border-bottom: 2px solid #D5E2CF;
+  padding-bottom: 0.4rem;
+  margin-top: 2rem;
+}
+
+/* Links */
+main a {
+  color: #426B45;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+main a:hover {
+  color: #244B35;
+}
+
+/* Table of contents */
+#TOC {
+  color: #526157;
+}
+
+#TOC a {
+  color: #526157;
+}
+
+#TOC .nav-link.active {
+  color: #2F4F3E;
+  border-left-color: #527A5B;
+  font-weight: 700;
+}
+
+/* Table spacing */
+.table th,
+.table td {
+  padding: 0.75rem;
+}
+
+/* Smaller screens */
+@media (max-width: 768px) {
+  main.content {
+    padding: 1rem;
+    border-radius: 8px;
+  }
+}

@@ -1,9 +1,9 @@
 ---
-title: "Final"
+title: "Covid-19 Rates across the U.S"
 author: Makena Wilson
 ---
 
-**Covid-19 Death Rates**
+# **Covid-19 Rates Across the U.S**
 
 ```{r}
 #| include: false
@@ -15,13 +15,18 @@ library(kableExtra)
 library(plotly)
 ```
 
-**Introduction**
+## **Introduction**
 
 ```{r}
+#| include: false
 covid_full_data <- read.csv("~/Desktop/PM566labs/all-states-history.csv")
 ```
 
-Data was hand collected starting January 13, 2020 reflecting the spread of Covid-19 within the United States. It stopped being collected in March 7, 2021.
+In the mid year of 2000 unfortunately the whole world was hit with a world stopping disease that would affect our country, way of life, mentality, and routines for the years to come. Many lives were lost, business were shut down - but in a way it taught us to forever remember and hang on to the ones that were loved. During the initial spread of Covid-19, Volunteers had started hand collecting data from January 13, 2020 and stopped collection March 7, 2021.
+
+At the time I saw the rate of spread and saw that in major cities it tended to affect all sorts of people, populations, and races; however, I wanted to do a deeper dive and see what actually were the rates and end outcome of this disease.
+
+I wanted to see **Which U.S states had the highest cumulative reported Covid-19 case counts and the lowest reported case fatality percentages during the data collection period.**
 
 ```{r}
 
@@ -34,28 +39,41 @@ early_covid_data <- covid_full_data |>
 
 early_covid_data |>
   group_by(state) |>
-  summarise(first_date = min(date)) |>
+  summarise(first_date = min(date), .groups = "drop") |>
   arrange(first_date) |>
   mutate(first_date = format(first_date, "%B %d, %Y")) |>
   kable(
+    format = "html",
     col.names = c("State", "First Date Recorded"),
-    caption = "States Recorded: January 13–29, 2020",
+    caption = "First Recorded Date by State: January 13–February 13, 2020",
     align = c("c", "c")
   ) |>
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
     full_width = FALSE,
-    position = "center"
+    position = "center",
+    font_size = 14
   ) |>
   row_spec(
     0,
     bold = TRUE,
     color = "white",
-    background = "#245580"
+    background = "#1E3A8A",
+    extra_css = "padding: 12px; border-bottom: none;"
+  ) |>
+  column_spec(
+    1,
+    bold = TRUE,
+    color = "#334155",
+    width = "8em"
+  ) |>
+  column_spec(
+    2,
+    color = "#1E3A8A",
+    background = "#EFF6FF",
+    width = "20em"
   )
 ```
-
-These were the first few states that were recorded in the starting month of Covid-19 Data. Most were on the east coast.
 
 ```{r}
 covid_full_data |>
@@ -71,11 +89,27 @@ covid_full_data |>
       c(positive, positiveCasesViral,
         totalTestResults, totalTestResultsIncrease),
       ~ ifelse(any(.x != 0, na.rm = TRUE), "Yes", "No")
-    )
+    ),
+    .groups = "drop"
   ) |>
   arrange(first_date) |>
-  mutate(first_date = format(first_date, "%B %d, %Y")) |>
+  mutate(
+    first_date = format(first_date, "%B %d, %Y"),
+    across(
+      c(positive, positiveCasesViral,
+        totalTestResults, totalTestResultsIncrease),
+      ~ cell_spec(
+        .x,
+        format = "html",
+        bold = .x == "Yes",
+        color = ifelse(.x == "Yes", "#1E3A8A", "#64748B"),
+        background = ifelse(.x == "Yes", "#DBEAFE", "#F8FAFC")
+      )
+    )
+  ) |>
   kable(
+    format = "html",
+    escape = FALSE,
     col.names = c(
       "State",
       "First Date Recorded",
@@ -89,43 +123,85 @@ covid_full_data |>
   ) |>
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
-    full_width = FALSE,
-    position = "center"
+    full_width = TRUE,
+    position = "center",
+    font_size = 14
   ) |>
   row_spec(
     0,
     bold = TRUE,
     color = "white",
-    background = "#245580"
-  )
+    background = "#1E3A8A",
+    extra_css = "padding: 12px; border-bottom: none;"
+  ) |>
+  column_spec(
+    1,
+    bold = TRUE,
+    color = "#1E3A8A"
+  ) |>
+  column_spec(
+    2,
+    color = "#334155",
+    width = "12em"
+  ) |>
+  scroll_box(width = "100%")
 ```
 
-This reflects at the early stages recording was extremely limited, but it was present
+**Death** represents deaths among confirmed and probable Covid-19 cases up to that date
 
-Compared toward the end of data collection
+**Death Confirmed** represents total reported deaths among confirmed Covid-19 cases up to that date
+
+**Death Increase** represents the change in death since the previous day
 
 ```{r}
-
 covid_full_data |>
   mutate(date = as.Date(date)) |>
   filter(date == max(date, na.rm = TRUE)) |>
   select(
-    date, state, death, deathConfirmed, deathIncrease, hospitalized, positive, positiveCasesViral,
+    date, state, death, deathConfirmed, deathIncrease,
+    hospitalized, positive, positiveCasesViral,
     totalTestResults, totalTestResultsIncrease
   ) |>
   arrange(state) |>
   mutate(
     across(
-      c(death, deathConfirmed, deathIncrease, hospitalized, positive, positiveCasesViral,
-        totalTestResults, totalTestResultsIncrease),
+      c(
+        death, deathConfirmed, deathIncrease, hospitalized,
+        positive, positiveCasesViral,
+        totalTestResults, totalTestResultsIncrease
+      ),
       ~ case_when(
         is.na(.x) ~ "Missing",
         .x == 0 ~ "NO",
-        TRUE ~ format(.x, big.mark = ",", scientific = FALSE, trim = TRUE)
+        TRUE ~ format(
+          .x,
+          big.mark = ",",
+          scientific = FALSE,
+          trim = TRUE
+        )
+      )
+    ),
+    across(
+      c(
+        death, deathConfirmed, deathIncrease, hospitalized,
+        positive, positiveCasesViral,
+        totalTestResults, totalTestResultsIncrease
+      ),
+      ~ cell_spec(
+        .x,
+        format = "html",
+        color = case_when(
+          .x == "Missing" ~ "#64748B",
+          .x == "NO" ~ "#64748B",
+          TRUE ~ "#1E3A8A"
+        ),
+        bold = !(.x %in% c("Missing", "NO"))
       )
     )
   ) |>
   kable(
+    format = "html",
+    escape = FALSE,
     col.names = c(
       "Date",
       "State",
@@ -143,91 +219,55 @@ covid_full_data |>
   ) |>
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
-    full_width = FALSE,
-    position = "center"
+    full_width = TRUE,
+    position = "center",
+    font_size = 14
   ) |>
   row_spec(
     0,
     bold = TRUE,
     color = "white",
-    background = "#245580"
+    background = "#1E3A8A",
+    extra_css = "padding: 12px; border-bottom: none;"
+  ) |>
+  column_spec(
+    1,
+    color = "#334155",
+    extra_css = "white-space: nowrap;"
+  ) |>
+  column_spec(
+    2,
+    bold = TRUE,
+    color = "#1E3A8A",
+    background = "#EFF6FF"
+  ) |>
+  scroll_box(
+    width = "100%",
+    height = "600px",
+    fixed_thead = TRUE
   )
 ```
 
 The last day of data collection all 50 states were represented
 
-"Death" represents deaths among confirmed and probable Covid-19 cases up to that date
+### **Methods**
 
-Death Confirmed represents total reported deaths among confirmed Covid-19 cases up to that date
+**NA:** nothing for that specific parameter was reported on that day
 
-Death Increase represents the change in death since the previous day
+**0:** no increases / decreases; nothing changed
 
-Visualizing the states that took immediate action for self reporting - we see the that across all 50 states extreme amounts of Positive cases and total cases that were spread and ultimately caused a lot of deaths just within a year period
+I accounted all the parameters that I had wanted to visualize and keep a note of to create graphs but ultimately I wanted to see the *Percentage of Deaths per state*
 
-**Question : Which U.S. states had the highest cumulative reported COVID-19 case counts and the lowest reported case fatality percentages during the data collection period?**
+$$\text{Case Fatality Percentage}
+=
+\frac{\text{Cumulative Reported Deaths}}{\text{Cumulative Reported Cases}}
+\times 100$$
 
-**Methods**
-
-NA: nothing for that specific parameter was reported on that day
-
-0: no increases / decreases; nothing changed
-
-Used GGPlot to see : "About The Data"
+#### **Results**
 
 ```{r}
-
-covid_full <- read.csv("~/Desktop/PM566labs/all-states-history.csv") |>
-  mutate(
-    date = as.Date(date),
-    covid_case_fatality = if_else(
-      positive > 0,
-      (death / positive) * 100,
-      NA_real_
-    )
-  )
-```
-
-```{r}
-monthly_covid <- covid_full |>
-  mutate(
-    date = as.Date(date),
-    month = as.Date(format(date, "%Y-%m-01"))
-  ) |>
-  filter(state %in% state.abb) |>
-  group_by(state, month) |>
-  slice_max(date, n = 1, with_ties = FALSE) |>
-  ungroup()
-
-ggplot(
-  monthly_covid,
-  aes(x = positive, y = deathConfirmed, color = state)
-) +
-  geom_point(size = 2.5) +
-  scale_x_continuous(labels = scales::label_comma()) +
-  scale_y_continuous(labels = scales::label_comma()) +
-  labs(
-    title = "Confirmed Deaths vs. Positive Cases by State",
-    subtitle = "Each point represents cumulative totals for one state in one month",
-    x = "Cumulative Positive Cases",
-    y = "Deaths",
-    color = "State"
-  ) +
-  theme_minimal() +
-  theme(legend.position = "bottom") +
-  guides(color = guide_legend(ncol = 10))
-```
-
-Broke it down using "USMap" to see Confirmed total Deaths and Positive Reported Cases
-
-Created *"Case Fatality Percentage"*
-
-**Results**
-
-*Covid-19 State Rankings*
-
-```{r}
-
-all_state_results <- covid_full |>
+all_state_results <- covid_full_data |>
+  mutate(date = as.Date(date)) |>
   filter(
     state %in% state.abb,
     date == max(date, na.rm = TRUE)
@@ -246,13 +286,17 @@ all_state_results <- covid_full |>
     death,
     covid_case_fatality
   )
+```
 
+```{r}
 all_state_results |>
   mutate(rank = row_number()) |>
   select(rank, everything()) |>
   kable(
+    format = "html",
     digits = 2,
     format.args = list(big.mark = ","),
+    align = c("c", "l", "r", "r", "r"),
     col.names = c(
       "Rank",
       "State",
@@ -267,17 +311,40 @@ all_state_results |>
   ) |>
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
-    full_width = FALSE
+    full_width = TRUE,
+    position = "center",
+    font_size = 14
   ) |>
   row_spec(
     0,
     bold = TRUE,
     color = "white",
-    background = "#245580"
+    background = "#583759",
+    extra_css = "padding: 12px; border-bottom: none;"
+  ) |>
+  column_spec(
+    1,
+    color = "#6B5B6E",
+    width = "4em"
+  ) |>
+  column_spec(
+    2,
+    bold = TRUE,
+    color = "#583759"
+  ) |>
+  column_spec(
+    5,
+    bold = TRUE,
+    color = "#583759",
+    background = "#F1E8F2",
+    width = "10em"
+  ) |>
+  scroll_box(
+    width = "100%",
+    height = "600px",
+    fixed_thead = TRUE
   )
 ```
-
-*Positive Cases and State Fatalities*
 
 ```{r}
 interactive_plot <- ggplot(
@@ -295,8 +362,12 @@ interactive_plot <- ggplot(
   )
 ) +
   geom_point(
-    color = "#2166AC",
-    size = 3
+    shape = 21,
+    fill = "#527A5B",
+    color = "#2F4F3E",
+    size = 4,
+    alpha = 0.85,
+    stroke = 0.5
   ) +
   scale_x_continuous(labels = scales::label_comma()) +
   scale_y_continuous(
@@ -308,41 +379,166 @@ interactive_plot <- ggplot(
     x = "Cumulative Reported Positive Cases",
     y = "Reported Case Fatality (%)"
   ) +
-  theme_minimal(base_size = 12)
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.background = element_rect(fill = "#F7F9F6", color = NA),
+    panel.background = element_rect(fill = "#F7F9F6", color = NA),
+    
+    panel.grid.major = element_line(color = "#DEE6DC"),
+    panel.grid.minor = element_blank(),
+    
+    plot.title = element_text(
+      face = "bold",
+      size = 18,
+      color = "#2F4F3E"
+    ),
+    plot.subtitle = element_text(
+      color = "#66756B",
+      size = 12,
+      margin = margin(b = 15)
+    ),
+    
+    axis.title = element_text(
+      face = "bold",
+      color = "#354A3B"
+    ),
+    axis.text = element_text(color = "#526157"),
+    
+    plot.margin = margin(20, 20, 20, 20)
+  )
 
-ggplotly(interactive_plot, tooltip = "text")
+ggplotly(
+  interactive_plot,
+  tooltip = "text",
+  height = 550
+) |>
+  layout(
+    hoverlabel = list(
+      bgcolor = "#2F4F3E",
+      bordercolor = "#2F4F3E",
+      font = list(color = "white", size = 13)
+    )
+  ) |>
+  config(displaylogo = FALSE)
 ```
 
-*Case Fatality Among States with the Most Cases*
-
 ```{r}
+#| fig-width: 14
+#| fig-height: 10
+#| out-width: "100%"
+#| column: page
+
 top_10_states <- all_state_results |>
-  slice_max(positive, n = 10, with_ties = FALSE)
+  slice_max(positive, n = 10, with_ties = FALSE) |>
+  mutate(
+    state_name = state.name[match(state, state.abb)]
+  )
 
 ggplot(
   top_10_states,
   aes(
     x = covid_case_fatality,
-    y = reorder(state, covid_case_fatality)
+    y = reorder(state_name, covid_case_fatality)
   )
 ) +
-  geom_col(fill = "#2166AC", width = 0.7) +
+  geom_segment(
+    aes(
+      x = 0,
+      xend = covid_case_fatality,
+      yend = reorder(state_name, covid_case_fatality)
+    ),
+    color = "#CBD8CA",
+    linewidth = 2
+  ) +
+  geom_point(
+    aes(fill = covid_case_fatality),
+    shape = 21,
+    size = 7,
+    color = "white",
+    stroke = 1
+  ) +
+  geom_text(
+    aes(label = sprintf("%.2f%%", covid_case_fatality)),
+    hjust = -0.65,
+    size = 4,
+    fontface = "bold",
+    color = "#2F4F3E"
+  ) +
+  scale_fill_gradient(
+    low = "#A8C5A0",
+    high = "#244B35",
+    guide = "none"
+  ) +
   scale_x_continuous(
     labels = scales::label_number(suffix = "%"),
-    expand = expansion(mult = c(0, 0.05))
+    expand = expansion(mult = c(0.02, 0.22))
+  ) +
+  scale_y_discrete(
+    expand = expansion(add = 0.7)
   ) +
   labs(
-    title = "Case Fatality Among the 10 States with the Most Cases",
-    subtitle = "Cumulative reported totals through March 7, 2021",
+    title = "Case Fatality in the States with the Most Cases",
+    subtitle = paste(
+      "Ten states with the highest cumulative reported case counts",
+      "through March 7, 2021",
+      sep = "\n"
+    ),
     x = "Reported Case Fatality (%)",
-    y = "State"
+    y = NULL,
+    caption = paste(
+      "Case fatality = (reported deaths / reported positive cases) × 100",
+      "Darker points indicate higher percentages.",
+      sep = "\n"
+    )
   ) +
-  theme_minimal(base_size = 12) +
-  theme(panel.grid.major.y = element_blank())
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.background = element_rect(fill = "#F7F9F6", color = NA),
+    panel.background = element_rect(fill = "#F7F9F6", color = NA),
+    
+    panel.grid.major.x = element_line(
+      color = "#DEE6DC",
+      linetype = "dotted"
+    ),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    
+    plot.title = element_text(
+      face = "bold",
+      size = 18,
+      color = "#2F4F3E",
+      margin = margin(b = 10)
+    ),
+    plot.subtitle = element_text(
+      size = 11,
+      color = "#66756B",
+      margin = margin(b = 20)
+    ),
+    plot.caption = element_text(
+      size = 10,
+      color = "#66756B",
+      hjust = 0,
+      margin = margin(t = 18)
+    ),
+    
+    axis.title.x = element_text(
+      face = "bold",
+      color = "#354A3B",
+      margin = margin(t = 14)
+    ),
+    axis.text.x = element_text(color = "#526157"),
+    axis.text.y = element_text(
+      face = "bold",
+      size = 12,
+      color = "#2F4F3E"
+    ),
+    
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.margin = margin(20, 30, 20, 20)
+  )
 ```
 
-**Conclusion**
+##### **Conclusion**
 
-States with the Highest Percentage of Case Fatality differed from the States with the Number of Most Reported Cases AND Fatality. Within our heat map visualization Covid-19 was reported at higher rates among states that had significant population, such as states with a more popularized city such as CA, NY, TX, FL.
-
-Ultimately the most amusing part was referencing data that was hand counted by volunteers
+When we take a larger look at the Covid-19 we see that population does have a large factor on the rapidness of the disease - however, socioeconomic status, race, gender, and even chronic diseases had such a big impact. Primarily looking at cases by state and death rates - a case fatality percentage was created. Looking at states that had the lowest impact such as Arkansas which only had 305 reported deaths, it should also be considered that there were most likely many more deaths and severe outcomes from Covid-19 not just the ones tallied.
